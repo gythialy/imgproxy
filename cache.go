@@ -7,7 +7,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
-	"sort"
+	"slices"
 	"time"
 )
 
@@ -190,7 +190,7 @@ func (c *diskCache) scan() ([]cacheEntry, int64) {
 		total += size
 		return nil
 	})
-	sort.Slice(entries, func(i, j int) bool { return entries[i].storedAt.Before(entries[j].storedAt) })
+	slices.SortFunc(entries, func(a, b cacheEntry) int { return a.storedAt.Compare(b.storedAt) })
 	return entries, total
 }
 

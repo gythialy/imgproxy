@@ -1,12 +1,13 @@
 package main
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
-	"sort"
+	"slices"
 	"strings"
 )
 
@@ -78,7 +79,7 @@ func loadRuleSet(dirs []string) (*RuleSet, []error) {
 			files = append(files, filepath.Join(dir, entry.Name()))
 		}
 	}
-	sort.Strings(files)
+	slices.Sort(files)
 
 	set := &RuleSet{}
 	var hasher strings.Builder
@@ -130,7 +131,9 @@ func extractHeaders(hr headerRule) []headerEntry {
 		}
 		out = append(out, headerEntry{name: item.Name, value: item.Value})
 	}
-	sort.Slice(out, func(i, j int) bool { return strings.ToLower(out[i].name) < strings.ToLower(out[j].name) })
+	slices.SortFunc(out, func(a, b headerEntry) int {
+		return cmp.Compare(strings.ToLower(a.name), strings.ToLower(b.name))
+	})
 	return out
 }
 
@@ -205,12 +208,11 @@ func (r *rule) specificity() int {
 }
 
 func sortRules(rules []rule) {
-	sort.SliceStable(rules, func(i, j int) bool {
-		si, sj := rules[i].specificity(), rules[j].specificity()
-		if si != sj {
-			return si > sj
+	slices.SortStableFunc(rules, func(a, b rule) int {
+		if c := cmp.Compare(b.specificity(), a.specificity()); c != 0 {
+			return c
 		}
-		return rules[i].seq < rules[j].seq
+		return cmp.Compare(a.seq, b.seq)
 	})
 }
 
