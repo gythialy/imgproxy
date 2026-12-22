@@ -1,0 +1,6 @@
+# 并入现有 Caddyfile（/opt/docker/dpanel/compose/caddy/Caddyfile）
+# Caddy 只做 TLS 与转发，Referer 逻辑全在 imgproxy 内
+img.example.com {
+	encode gzip
+	reverse_proxy imgproxy:8080
+}

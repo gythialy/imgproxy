@@ -1,0 +1,14 @@
+# 运行产物
+cache/
+imgproxy
+*.test
+*.out
+
+# 私有规则（含个人订阅清单，不入库）
+rules.d/
+!rules.d/.gitkeep
+
+# 本地配置覆盖
+config.local.yaml
+
+.DS_Store
