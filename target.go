@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"net/url"
@@ -24,9 +25,9 @@ func parseTarget(raw string) (*url.URL, error) {
 	return u, nil
 }
 
-// targetFromPath accepts both /<scheme>/<host>/<path> and the collapsed
-// /<scheme>/<host>/<path> form that URL templating produces when a scheme
-// separator is lost: https:/host/path.
+// targetFromPath accepts /<scheme>/<host>/<path> (with the separator possibly
+// collapsed to a single slash) and /<base64url of the full URL>, the latter
+// being the shape Miniflux produces through MEDIA_PROXY_CUSTOM_URL.
 func targetFromPath(rest string) (string, error) {
 	rest = strings.TrimPrefix(rest, "/")
 
@@ -37,12 +38,13 @@ func targetFromPath(rest string) (string, error) {
 	case strings.HasPrefix(rest, "http:"), strings.HasPrefix(rest, "http/"):
 		scheme = "http"
 	default:
-		return "", fmt.Errorf("expected /<scheme>/<host>/<path>, got %q", rest)
+		return targetFromBase64(rest)
 	}
 
 	// ServeMux collapses "//" so the separator after the scheme may be single.
 	rest = strings.TrimPrefix(rest[len(scheme):], ":")
-	rest = strings.TrimLeft(rest, "/")
+	rest, _ = strings.CutPrefix(rest, "//")
+	rest = strings.TrimPrefix(rest, "/")
 
 	u, err := url.Parse(scheme + "://" + rest)
 	if err != nil {
@@ -53,6 +55,22 @@ func targetFromPath(rest string) (string, error) {
 	}
 	u.Fragment = ""
 	return u.String(), nil
+}
+
+func targetFromBase64(encoded string) (string, error) {
+	encoded, _ = strings.CutSuffix(encoded, "/")
+	for _, enc := range []*base64.Encoding{base64.URLEncoding, base64.RawURLEncoding, base64.StdEncoding, base64.RawStdEncoding} {
+		decoded, err := enc.DecodeString(encoded)
+		if err != nil {
+			continue
+		}
+		u, err := parseTarget(string(decoded))
+		if err != nil {
+			return "", err
+		}
+		return u.String(), nil
+	}
+	return "", fmt.Errorf("expected /<scheme>/<host>/<path> or /<base64url>, got %q", encoded)
 }
 
 func proxyPath(template, original string) (string, error) {

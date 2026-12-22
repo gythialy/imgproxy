@@ -141,6 +141,9 @@ func TestTargetFromPath(t *testing.T) {
 		// RSSHub expands ${protocol}/${host}${pathname} into https:/host/path
 		"https/img.example.com/2026/12/22/a.webp": "https://img.example.com/2026/12/22/a.webp",
 		"https/cdn.example.com/x.gif?token=1":     "https://cdn.example.com/x.gif?token=1",
+		// Miniflux MEDIA_PROXY_CUSTOM_URL appends base64url of the full URL
+		"aHR0cHM6Ly9pbWcuZXhhbXBsZS5jb20vYS9iLmpwZw==": "https://img.example.com/a/b.jpg",
+		"aHR0cHM6Ly9pbWcuZXhhbXBsZS5jb20vYS9iLmpwZw":   "https://img.example.com/a/b.jpg",
 	}
 	for in, want := range cases {
 		got, err := targetFromPath(in)
