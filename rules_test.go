@@ -20,10 +20,10 @@ func TestRulesFromHeaderEditorExport(t *testing.T) {
 	dir := t.TempDir()
 	writeRules(t, dir, "rules.json", `{
   "sendHeader": [
-    {"enable": true, "group": "referer", "condition": {"urlFilter": "tu.djhdhs.us"},
-     "headerItems": [{"name": "referer", "value": "https://www.sehuatang.net/", "operation": "set"}]},
-    {"enable": true, "condition": {"regex": ".*?ewrewej\\.la.*", "excludeDomain": ["requestly.io"]},
-     "headerItems": [{"name": "referer", "value": "https://www.sehuatang.net/"}]},
+    {"enable": true, "group": "referer", "condition": {"urlFilter": "cdn.example.com"},
+     "headerItems": [{"name": "referer", "value": "https://origin.example.org/", "operation": "set"}]},
+    {"enable": true, "condition": {"regex": ".*?cdn2\\.example\\.net.*", "excludeDomain": ["requestly.io"]},
+     "headerItems": [{"name": "referer", "value": "https://origin.example.org/"}]},
     {"enable": false, "condition": {"urlFilter": "disabled.example"},
      "headerItems": [{"name": "referer", "value": "https://disabled.example/"}]}
   ]
@@ -36,10 +36,10 @@ func TestRulesFromHeaderEditorExport(t *testing.T) {
 		t.Fatalf("expected 2 enabled rules, got %d", len(set.Rules))
 	}
 	cases := map[string]string{
-		"https://tu.djhdhs.us/a.jpg":     "https://www.sehuatang.net/",
-		"https://ewrewej.la/x/y.png":     "https://www.sehuatang.net/",
-		"https://disabled.example/a.png": "",
-		"https://unknown.example/a.png":  "",
+		"https://cdn.example.com/a.jpg":    "https://origin.example.org/",
+		"https://cdn2.example.net/x/y.png": "https://origin.example.org/",
+		"https://disabled.example/a.png":   "",
+		"https://unknown.example/a.png":    "",
 	}
 	for target, want := range cases {
 		got, _ := set.HeaderFor(target)

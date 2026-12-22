@@ -25,7 +25,7 @@ go run . -config config.yaml
 请求形如：
 
 ```
-http://localhost:8080/img/https/tu.djhdhs.us/path/to.jpg
+http://localhost:8080/img/https/cdn.example.com/path/to.jpg
 ```
 
 ## 配置
