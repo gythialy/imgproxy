@@ -19,7 +19,6 @@ type rule struct {
 	source     string
 	seq        int
 	exactHost  string
-	suffixHost string
 	urlFilter  string
 	ignoreCase bool
 	regexes    []*regexp.Regexp
