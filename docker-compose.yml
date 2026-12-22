@@ -1,0 +1,21 @@
+services:
+  imgproxy:
+    build: .
+    container_name: imgproxy
+    restart: unless-stopped
+    volumes:
+      - ./config.yaml:/etc/imgproxy/config.yaml:ro
+      - ./rules.d:/etc/imgproxy/rules.d:ro
+      - ./cache:/var/cache/imgproxy
+    # 日志有界：stdout 由 Docker 轮转，总量固定 30MB
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    networks:
+      - caddy
+
+networks:
+  caddy:
+    external: true

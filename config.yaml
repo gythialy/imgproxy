@@ -1,0 +1,32 @@
+listen: ":8080"
+route_prefix: "/img"
+rules_dirs:
+  - "rules.d"
+log_level: "info"
+
+cache:
+  dir: "cache"
+  ttl: "168h"
+  negative_ttl: "5m"
+  max_entry_bytes: 20971520
+  # 缓存总容量上限，超出后按写入时间从旧到新淘汰；0 = 不限制
+  max_size_bytes: 2147483648
+
+# access log 只写 stdout，滚动与大小上限交给 Docker log driver
+access_log:
+  enabled: true
+  # 只记录 4xx/5xx
+  only_errors: false
+  # 采样比例 0–1，高流量时可降到 0.1
+  sample: 1
+
+fetch:
+  timeout: "10s"
+  max_redirects: 5
+  max_response_bytes: 20971520
+  follow_redirects: true
+  # 未命中任何规则时如何处理：false = 403，true = 原样转发
+  allow_unmatched: false
+  # allow_unmatched 为 true 时可作兜底 referer，${host} 会被替换成目标 host
+  default_referer: ""
+  user_agent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
