@@ -1,70 +1,106 @@
 # imgproxy
 
-给防盗链图片补 `Referer` 的小型反向代理。规则直接复用 Header Editor 的导出 JSON，改动文件后自动热加载。
+A small reverse proxy that adds the missing `Referer` header to hotlink-protected images. Rules are read directly from Header Editor exports and hot-reload when the files change.
 
-## 特性
+## Features
 
-- 规则源：Header Editor 导出的 `sendHeader` 条目（支持 `headerItems` 数组与 `headers` map 两种写法），只处理 `enable: true` 的条目。
-- 匹配条件：`urlFilter` 子串、`regex`、`excludeDomain`、`ignoreCase`。
-- 优先级：精确 host > `urlFilter` 长度 > `regex`，同级按文件内顺序。
-- 热加载：`fsnotify` 监听规则目录，另有 `SIGHUP` 与定时轮询兜底；坏文件只报警不中断，保留上一份可用规则。
-- 缓存：磁盘缓存，key 含规则集哈希，规则一变旧缓存自动失效；负缓存避免反复回源；总容量有上限，超限按写入时间从旧到新淘汰。
-- 并发合并：同一 URL 的并发请求只回源一次（singleflight）。
-- access log：只写 stdout，字段为 method/host/path/status/bytes/dur/cache/rules，查询串不落日志；滚动与大小交给 Docker log driver。
-- 安全：未命中规则的 host 默认 403；只接受 `image/*` 响应；限制超时、大小与重定向次数。
+- Rule source: `sendHeader` entries from Header Editor exports, in both the `headerItems` array and the `headers` map form. Only `enable: true` entries are used.
+- Match conditions: `urlFilter` substring, `regex`, `excludeDomain`, `ignoreCase`.
+- Priority: exact host, then longer `urlFilter`, then `regex`; ties keep file order.
+- Hot reload: `fsnotify` watches the rule directories, with `SIGHUP` and a periodic poll as fallbacks. A broken file logs a warning and keeps the previous working rule set.
+- Cache: on-disk, keyed by the rule set hash so a rule change invalidates old entries automatically. Negative results are cached briefly, and total size is capped with oldest-first eviction.
+- Request coalescing: concurrent requests for the same URL hit the origin once.
+- Access log: stdout only, with method, host, path, status, bytes, duration, cache state and rule hash. Query strings never reach the log; rotation and size limits belong to the Docker log driver.
+- Safety: hosts without a matching rule get 403, only image responses are accepted, and timeouts, response size and redirect count are bounded.
 
-## 快速开始
+## Quick start
 
 ```bash
-cp config.yaml.example config.yaml
+cp config.yaml config.local.yaml   # optional: keep local paths out of the tracked file
 mkdir -p rules.d
 cp ~/Downloads/HE_*.json rules.d/
-go run . -config config.yaml
+go run . -config config.local.yaml
 ```
 
-请求形如：
+Then request an image through the proxy:
 
 ```
 http://localhost:8080/img/https/cdn.example.com/path/to.jpg
 ```
 
-## 配置
+The path is `/<scheme>/<host>/<path>` of the original URL. Keep the query string as part of the original URL if it carries a signature.
 
-见 `config.yaml`。关键项：
+## Configuration
 
-| 配置 | 说明 |
+See `config.yaml`. The important keys:
+
+| Key | Description |
 |---|---|
-| `route_prefix` | 代理路径前缀，默认 `/img` |
-| `rules_dirs` | 规则目录列表，所有 `*.json` 都会被读取 |
-| `fetch.allow_unmatched` | 未命中规则时是否放行，默认 `false`（403） |
-| `fetch.default_referer` | 放行时可用的兜底 referer，`${host}` 会替换为目标 host |
-| `cache.ttl` | 图片缓存时长，默认 7 天 |
-| `cache.negative_ttl` | 4xx/5xx 结果缓存时长 |
-| `cache.max_size_bytes` | 缓存总容量上限，默认 2GiB，0 为不限 |
-| `access_log.enabled` | 是否记录访问日志（stdout） |
-| `access_log.sample` | 采样比例 0–1 |
-| `access_log.only_errors` | 只记录 4xx/5xx |
+| `route_prefix` | Proxy path prefix, default `/img` |
+| `rules_dirs` | Directories scanned for `*.json` rule files |
+| `fetch.allow_unmatched` | Forward requests that match no rule, default `false` (403) |
+| `fetch.default_referer` | Fallback referer when forwarding unmatched hosts, `${host}` is expanded |
+| `cache.ttl` | Image cache lifetime, default 7 days |
+| `cache.negative_ttl` | Lifetime for cached 4xx/5xx results |
+| `cache.max_size_bytes` | Total cache cap, default 2GiB, `0` disables the cap |
+| `access_log.enabled` | Enable the access log on stdout |
+| `access_log.sample` | Sampling ratio, 0 to 1 |
+| `access_log.only_errors` | Log only 4xx/5xx responses |
 
-访问日志本身不滚动，`docker-compose.yml` 已配置 `json-file` driver 的 `max-size: 10m` / `max-file: 3`，总量固定 30MB。
+The proxy does not rotate its own logs. `docker-compose.yml` sets the `json-file` driver to `max-size: 10m` and `max-file: 3`, bounding the total at 30MB.
 
-## 与 RSSHub 配合
+## Rule format
 
-在 RSSHub 环境变量中设置：
+Any JSON file with a `sendHeader` array works, so you can export from Header Editor and drop the file in:
+
+```json
+{
+  "sendHeader": [
+    {
+      "enable": true,
+      "condition": { "urlFilter": "cdn.example.com", "ignoreCase": false },
+      "headers": { "referer": "https://origin.example.org/" }
+    },
+    {
+      "enable": true,
+      "condition": { "regex": ".*?img\\.example\\.net.*", "excludeDomain": ["internal.example"] },
+      "headerItems": [{ "name": "referer", "value": "https://example.net/", "operation": "set" }]
+    }
+  ]
+}
+```
+
+Only `set` operations are applied. `host` and `content-length` headers are ignored because the proxy controls them.
+
+## RSSHub integration
+
+Set the RSSHub environment variables:
 
 ```
-HOTLINK_TEMPLATE=https://img.example.com/img/${scheme}/${host}${pathname}${search}
+HOTLINK_TEMPLATE=https://img.example.com/img/${protocol}/${host}${pathname}${search}
+ALLOW_USER_HOTLINK_TEMPLATE=true
 ```
 
-`${search}` 保留原查询串（含签名参数）。如需只代理特定域名，打开 `ALLOW_USER_HOTLINK_TEMPLATE=true` 并使用 `image_hotlink_template` / `image_hotlink_domains` 参数。
+`${search}` keeps the original query string, which often carries signature parameters. RSSHub only accepts `${protocol}`, not `${scheme}`; a wrong placeholder makes every route fail with `Invalid URL property`.
 
-## 部署
+To rewrite only specific domains per feed, use the `image_hotlink_template` and `image_hotlink_domains` query parameters instead of the global template.
 
-`docker-compose.yml` 与 `Caddyfile.snippet` 是参考配置；Caddy 只做 TLS 与转发。
+## Deployment
 
-## 开发
+`docker-compose.yml` and `Caddyfile.snippet` are reference configurations. Caddy terminates TLS and forwards traffic; all Referer logic lives in this proxy.
 
 ```bash
-gofmt -l .
-go vet ./...
-go test ./...
+docker compose up -d --build
 ```
+
+## Documentation
+
+| Document | Contents |
+|---|---|
+| [docs/development.md](docs/development.md) | Local setup, tests, project layout |
+| [docs/architecture.md](docs/architecture.md) | Request flow, caching and rule matching design |
+| [docs/deployment.md](docs/deployment.md) | Docker, Caddy and RSSHub wiring |
+
+## License
+
+[MIT](LICENSE)
