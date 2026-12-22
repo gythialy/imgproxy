@@ -24,27 +24,35 @@ func parseTarget(raw string) (*url.URL, error) {
 	return u, nil
 }
 
+// targetFromPath accepts both /<scheme>/<host>/<path> and the collapsed
+// /<scheme>/<host>/<path> form that URL templating produces when a scheme
+// separator is lost: https:/host/path.
 func targetFromPath(rest string) (string, error) {
-	parts := strings.SplitN(rest, "/", 3)
-	if len(parts) < 2 {
+	rest = strings.TrimPrefix(rest, "/")
+
+	var scheme string
+	switch {
+	case strings.HasPrefix(rest, "https:"), strings.HasPrefix(rest, "https/"):
+		scheme = "https"
+	case strings.HasPrefix(rest, "http:"), strings.HasPrefix(rest, "http/"):
+		scheme = "http"
+	default:
 		return "", fmt.Errorf("expected /<scheme>/<host>/<path>, got %q", rest)
 	}
-	scheme, host := parts[0], parts[1]
-	if scheme != "http" && scheme != "https" {
-		return "", errUnsupportedScheme
-	}
-	if host == "" {
-		return "", errors.New("missing host")
-	}
-	target := scheme + "://" + host
-	if len(parts) == 3 && parts[2] != "" {
-		target += "/" + parts[2]
-	}
-	_, err := parseTarget(target)
+
+	// ServeMux collapses "//" so the separator after the scheme may be single.
+	rest = strings.TrimPrefix(rest[len(scheme):], ":")
+	rest = strings.TrimLeft(rest, "/")
+
+	u, err := url.Parse(scheme + "://" + rest)
 	if err != nil {
 		return "", err
 	}
-	return target, nil
+	if u.Host == "" {
+		return "", errors.New("missing host")
+	}
+	u.Fragment = ""
+	return u.String(), nil
 }
 
 func proxyPath(template, original string) (string, error) {
