@@ -62,7 +62,7 @@ func TestProxySetsRefererAndCaches(t *testing.T) {
 		t.Fatal(err)
 	}
 	body, _ := io.ReadAll(resp.Body)
-	resp.Body.Close()
+	_ = resp.Body.Close()
 	if resp.StatusCode != 200 {
 		t.Fatalf("status %d: %s", resp.StatusCode, body)
 	}
@@ -77,7 +77,7 @@ func TestProxySetsRefererAndCaches(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	resp2.Body.Close()
+	_ = resp2.Body.Close()
 	if resp2.Header.Get("X-Imgproxy-Cache") != "HIT" {
 		t.Fatalf("second request should be HIT, got %q", resp2.Header.Get("X-Imgproxy-Cache"))
 	}
@@ -99,7 +99,7 @@ func TestProxyRejectsUnmatchedTarget(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	resp.Body.Close()
+	_ = resp.Body.Close()
 	if resp.StatusCode != http.StatusForbidden {
 		t.Fatalf("status %d, want 403", resp.StatusCode)
 	}
@@ -119,7 +119,7 @@ func TestProxyRejectsNonImage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	resp.Body.Close()
+	_ = resp.Body.Close()
 	if resp.StatusCode != http.StatusBadGateway {
 		t.Fatalf("status %d, want 502", resp.StatusCode)
 	}
@@ -154,7 +154,7 @@ func TestRuleReloadChangesBehavior(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		resp.Body.Close()
+		_ = resp.Body.Close()
 		return seen.Load().(string)
 	}
 	if got := get(); got != "https://first.example/" {
@@ -173,7 +173,7 @@ func TestHealthz(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	body, _ := io.ReadAll(resp.Body)
 	if resp.StatusCode != 200 || !strings.Contains(string(body), `"status":"ok"`) {
 		t.Fatalf("healthz: %d %s", resp.StatusCode, body)
@@ -207,7 +207,7 @@ func TestConcurrentRequestsFetchOnce(t *testing.T) {
 				return
 			}
 			_, _ = io.Copy(io.Discard, resp.Body)
-			resp.Body.Close()
+			_ = resp.Body.Close()
 		}()
 	}
 	time.Sleep(150 * time.Millisecond)

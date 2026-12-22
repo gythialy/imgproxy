@@ -47,7 +47,7 @@ func (s *ruleStore) Watch() error {
 	if err != nil {
 		return err
 	}
-	defer watcher.Close()
+	defer func() { _ = watcher.Close() }()
 
 	addDirs := func() {
 		for _, dir := range s.dirs {

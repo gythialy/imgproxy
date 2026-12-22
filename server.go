@@ -75,7 +75,7 @@ func (s *Server) Handler() http.Handler {
 			hash, rules = set.Hash, len(set.Rules)
 		}
 		w.Header().Set("Content-Type", "application/json")
-		fmt.Fprintf(w, `{"status":"ok","rules":%d,"rules_hash":%q}`, rules, hash)
+		_, _ = fmt.Fprintf(w, `{"status":"ok","rules":%d,"rules_hash":%q}`, rules, hash)
 	})
 	mux.HandleFunc("GET "+s.cfg.RoutePrefix+"/{rest...}", s.withAccessLog(s.handleProxy))
 	return mux
@@ -237,7 +237,7 @@ func (s *Server) fetch(ctx context.Context, target string, set *RuleSet) fetchRe
 		s.log.Warn("fetch failed", "target", redact(target), "err", err)
 		return fetchResult{err: fmt.Errorf("upstream fetch failed")}
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	body, err := io.ReadAll(io.LimitReader(resp.Body, s.cfg.Fetch.MaxResponseBytes+1))
 	if err != nil {
