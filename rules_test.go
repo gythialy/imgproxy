@@ -138,6 +138,9 @@ func TestTargetFromPath(t *testing.T) {
 	cases := map[string]string{
 		"https/img.example.com/a/b.jpg": "https://img.example.com/a/b.jpg",
 		"http/cdn.example.com/x.png":    "http://cdn.example.com/x.png",
+		// RSSHub expands ${protocol}/${host}${pathname} into https:/host/path
+		"https/img.example.com/2026/12/22/a.webp": "https://img.example.com/2026/12/22/a.webp",
+		"https/cdn.example.com/x.gif?token=1":     "https://cdn.example.com/x.gif?token=1",
 	}
 	for in, want := range cases {
 		got, err := targetFromPath(in)
